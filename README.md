@@ -6,7 +6,7 @@ Dự án thực hành Software Engineering: quản lý hàng hóa từ lúc nh�
 
 ## Mục tiêu và phạm vi
 
-Ứng dụng là một modular monolith dùng Java, Spring Boot và PostgreSQL. Có nhiều kho, nhưng **mỗi đơn hàng được xử lý bởi một kho duy nhất**. Một đơn có thể chứa nhiều sản phẩm.
+Ứng dụng là một modular monolith dùng Java, Spring Boot và MySQL (InnoDB). Có nhiều kho, nhưng **mỗi đơn hàng được xử lý bởi một kho duy nhất**. Một đơn có thể chứa nhiều sản phẩm.
 
 Trong phiên bản đầu tiên:
 
@@ -89,6 +89,8 @@ Chuyển trạng thái chỉ được thực hiện qua các lệnh nghiệp v�
 
 Khóa chính `id` và thời điểm tạo/cập nhật sẽ được bổ sung trong migration. Các khóa ngoại, unique constraint, check constraint và index được ghi cụ thể trong migration và tài liệu ERD khi triển khai.
 
+Các bảng giao dịch dùng InnoDB và `utf8mb4`; tiền dùng `DECIMAL`, không dùng số thực dấu phẩy động. Đặt unique index trên `(warehouse_id, product_id)` của `inventory_balances` để truy vấn và khóa đúng dòng tồn. Mức cô lập giao dịch và cách dùng `SELECT ... FOR UPDATE` sẽ được chốt bằng integration test đồng thời.
+
 ## Bất biến dữ liệu
 
 - `on_hand >= 0`, `reserved >= 0` và `reserved <= on_hand`.
@@ -104,7 +106,7 @@ Khóa chính `id` và thời điểm tạo/cập nhật sẽ được bổ sung 
 ```text
 api  ->  application  ->  domain
              |               |
-             +-> persistence +-> PostgreSQL
+             +-> persistence +-> MySQL (InnoDB)
 
 Modules: identity, catalog, inventory, receiving, ordering, fulfillment
 ```
@@ -126,12 +128,16 @@ Mỗi module sở hữu quy tắc nghiệp vụ và dữ liệu của mình; gia
 
 ## Kiểm thử và tiêu chí hoàn thành
 
-- Unit test cho chọn kho, chuyển trạng thái và quy tắc điều chỉnh tồn.
-- Integration test với PostgreSQL cho nhập kho, đặt đơn, hủy, dispatch và idempotency.
-- Test cạnh tranh: nhiều yêu cầu cùng mua một SKU sắp hết; tổng số lượng được giữ không vượt tồn.
-- Test rollback: một dòng hàng hết thì không còn reservation dở dang ở các dòng khác.
-- Test phân quyền: khách không thể nhập/điều chỉnh tồn hoặc xử lý đơn của người khác.
-- CI chạy build và test; Docker Compose khởi động ứng dụng và PostgreSQL từ README.
+Một bộ JUnit chạy với MySQL thật bằng Testcontainers, tập trung vào sáu tình huống:
+
+1. Xác nhận phiếu nhập hai lần không cộng tồn hai lần.
+2. Một dòng đơn hết hàng thì không giữ dở các dòng còn lại.
+3. Nhiều yêu cầu đặt cùng lúc không giữ vượt tồn khả dụng.
+4. Hủy đơn giải phóng toàn bộ số lượng đã giữ.
+5. Xuất kho lặp lại không trừ tồn hai lần.
+6. Gửi lại yêu cầu tạo đơn không tạo đơn trùng; dùng cùng key cho nội dung khác trả lỗi.
+
+Nếu còn thời gian, thêm test phân quyền. CI chạy lại chính bộ test này; Docker Compose khởi động ứng dụng và MySQL từ README.
 - README chỉ ghi số liệu hiệu năng sau khi đã đo; không đặt trước mục tiêu thành kết quả.
 
 ## Kế hoạch 3 tuần — 84 giờ
