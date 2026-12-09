@@ -1,0 +1,14 @@
+# Local design notes
+/docs/PROJECT_DESIGN.md
+
+# Java and IDE artifacts
+/target/
+/.idea/
+*.iml
+.classpath
+.project
+.settings/
+
+# Local configuration
+.env
+*.log
